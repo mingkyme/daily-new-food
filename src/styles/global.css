@@ -110,10 +110,10 @@ main { width: min(calc(100% - 40px), var(--max)); margin: 0 auto; }
 .empty-state { margin: 50px 0; padding: 40px; border: 1px dashed var(--muted); border-radius: 20px; }
 .article-shell { padding: 54px 0 110px; }
 .back-link { display: inline-block; margin-bottom: 72px; color: var(--muted); text-decoration: none; font-weight: 600; }
-.article-header { max-width: 920px; padding-bottom: 56px; border-bottom: 1px solid var(--line); }
-.article-header h1 { font-size: clamp(2.8rem, 7vw, 6.3rem); }
-.lead { max-width: 760px; margin: 30px 0; color: var(--muted); font-size: clamp(1.05rem, 2vw, 1.35rem); word-break: keep-all; }
-.article-meta { display: flex; gap: 14px; color: var(--muted); font-size: .9rem; }
+.article-header { max-width: 920px; padding-bottom: 32px; }
+.article-header h1 { font-size: clamp(2rem, 4vw, 3.8rem); letter-spacing: -.045em; line-height: 1.24; overflow-wrap: anywhere; }
+.lead { overflow-wrap: anywhere; max-width: 760px; margin: 30px 0; color: var(--muted); font-size: clamp(1.05rem, 2vw, 1.35rem); word-break: keep-all; }
+.article-meta { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: .9rem; }
 .article-layout { display: grid; grid-template-columns: minmax(0, 760px) 240px; gap: 80px; align-items: start; padding-top: 64px; }
 .prose { font-size: 1.05rem; }
 .prose h2 { margin: 2.8em 0 .8em; font-size: 2rem; line-height: 1.25; letter-spacing: -.045em; }

@@ -3,15 +3,27 @@ import '../styles/global.css';
 import ClarityConsent from '../components/ClarityConsent.astro';
 
 interface Props {
+  article?: { publishedAt: Date; updatedAt?: Date; headline: string };
   title?: string;
   description?: string;
 }
 
 const {
+  article,
   title = '오늘의 신상 식품',
   description = '편의점과 식품업계의 새로운 출시 소식을 매일 정리합니다.',
 } = Astro.props;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const schema = article && {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  mainEntityOfPage: canonicalURL.href,
+  headline: article.headline,
+  description,
+  author: { '@type': 'Organization', name: '오늘의 신상 식품', url: Astro.site?.href },
+  datePublished: article.publishedAt.toISOString().slice(0, 10),
+  dateModified: (article.updatedAt ?? article.publishedAt).toISOString().slice(0, 10),
+};
 const home = import.meta.env.BASE_URL;
 ---
 
@@ -25,10 +37,11 @@ const home = import.meta.env.BASE_URL;
     <link rel="canonical" href={canonicalURL} />
     <link rel="icon" href={`${home}favicon.svg`} />
     <link rel="alternate" type="application/rss+xml" title="오늘의 신상 식품 RSS" href={`${home}rss.xml`} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={article ? "article" : "website"} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalURL} />
+    {schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />}
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-J62KJ0FCZJ" is:inline></script>
     <script is:inline>

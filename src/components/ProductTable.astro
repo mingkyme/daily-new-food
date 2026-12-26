@@ -1,0 +1,37 @@
+---
+import type { products } from '../lib/briefings';
+interface Props { rows: ReturnType<typeof products> }
+const { rows } = Astro.props;
+---
+<table>
+  <caption>상품 한눈에 보기</caption>
+  <thead><tr>
+    {['제품명', '가격', '판매처', '출시일', '출처'].map(label => <th scope="col">{label}</th>)}
+  </tr></thead>
+  <tbody>
+    {rows.map(row => <tr>
+      <th scope="row">{row.name}</th>
+      <td data-label="가격">{row.price ?? '—'}</td>
+      <td data-label="판매처">{row.store ?? '—'}</td>
+      <td data-label="출시일">{row.launch ?? '—'}</td>
+      <td data-label="출처"><div>{row.sources.length ? row.sources.map(url =>
+        <a href={url}>{new URL(url).hostname.replace(/^www\./, '')}</a>) : '—'}</div></td>
+    </tr>)}
+  </tbody>
+</table>
+<p>‘—’는 요약에 포함할 수 있는 정보가 없다는 뜻입니다. 발표일과 보도일은 출시일에 포함하지 않습니다.</p>
+<style>
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--card); font-size: .92rem; }
+  caption { text-align: left; font-size: 1.25rem; font-weight: 800; margin-bottom: 12px; }
+  th, td { text-align: left; padding: 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  thead, tbody th { background: #edf3da; }
+  a { display: block; color: var(--accent-dark); text-decoration: underline; padding-block: 5px; }
+  p { font-size: .85rem; color: var(--muted); margin: 10px 0 32px; }
+  @media (max-width: 760px) {
+    table, caption, tbody, tr, th { display: block; }
+    thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    caption { background: var(--paper); padding-bottom: 12px; margin: 0; }
+    td { display: grid; grid-template-columns: 4rem minmax(0, 1fr); padding-block: 9px; }
+    td::before { content: attr(data-label); color: var(--muted); }
+  }
+</style>
