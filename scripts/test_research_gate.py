@@ -1,6 +1,7 @@
 """Synthetic fixtures only; never research/publication evidence."""
 from pathlib import Path
 import copy
+import json
 import tempfile
 import unittest
 from research_gate import BRANDS, CATEGORIES, SOURCES, validate
@@ -10,8 +11,9 @@ class ResearchGateTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.evidence = Path(self.tmp.name) / 'page.txt'
-        self.evidence.write_text('Synthetic test fixture only. Product Alpha published 2026-10-06. ' * 10)
+        self.evidence = Path(self.tmp.name) / 'page.json'
+        self.attempt_id = 0
+        self.save('Synthetic test fixture only. Product Alpha published 2026-10-06. ' * 10)
         def row(key):
             return {'key': key, 'status': 'verified', 'query': key + ' 출시',
                     'mode': 'latest_index', 'attempts': [self.attempt()],
@@ -23,8 +25,36 @@ class ResearchGateTests(unittest.TestCase):
                        'sources': [row(k) for k in SOURCES],
                        'articles': [self.article()]}
 
+    def save(self, text, url='https://example.org/news/alpha', target=None):
+        (target or self.evidence).write_text(json.dumps({
+            'browser': 'orca browser', 'browserPageId': 'fixture', 'url': url, 'text': text
+        }))
+
+    def test_browser_provenance_required(self):
+        for key, value in [('browser', 'other'), ('browserPageId', ' '), ('url', 'https://example.org/other')]:
+            page = json.loads(self.evidence.read_text())
+            self.evidence.write_text(json.dumps({**page, key: value}))
+            self.assertFalse(validate(self.ledger)['ok'])
+            self.evidence.write_text(json.dumps(page))
+
+    def test_search_and_source_require_matching_browser_evidence(self):
+        for field in ('searches', 'sources'):
+            attempt = self.ledger[field][0]['attempts'][0]
+            path = Path(attempt['evidence_file'])
+            original = path.read_text()
+            for invalid in ('plain text', '{}', '[]', original.replace('orca browser', 'other'),
+                            original.replace('latest', 'unrelated')):
+                with self.subTest(field=field, evidence=invalid):
+                    path.write_text(invalid)
+                    result = validate(self.ledger)
+                    self.assertTrue(any(e.startswith(field + '/') for e in result['errors']))
+            path.write_text(original)
+
     def attempt(self, url='https://example.org/latest'):
-        return {'url': url, 'result_count': 1, 'evidence_file': str(self.evidence)}
+        self.attempt_id += 1
+        target = Path(self.tmp.name) / f'attempt-{self.attempt_id}.json'
+        self.save('Synthetic index', url, target)
+        return {'url': url, 'result_count': 1, 'evidence_file': str(target)}
 
     def article(self, brand='CU'):
         return {'brand': brand, 'product': 'Product Alpha',
@@ -33,11 +63,11 @@ class ResearchGateTests(unittest.TestCase):
                 'verification_evidence_file': str(self.evidence)}
 
     def test_dotted_publication_date_in_rendered_evidence_is_valid(self):
-        self.evidence.write_text('Product Alpha 입력 2026.10.06')
+        self.save('Product Alpha 입력 2026.10.06')
         self.assertTrue(validate(self.ledger)['ok'])
 
     def test_article_identifier_containing_404_is_not_error_page(self):
-        self.evidence.write_text('Product Alpha 2026-10-06 news id=1044042')
+        self.save('Product Alpha 2026-10-06 news id=1044042')
         self.assertTrue(validate(self.ledger)['ok'])
 
     def test_incomplete_coverage_is_rejected(self):
@@ -66,7 +96,8 @@ class ResearchGateTests(unittest.TestCase):
                 self.assertFalse(validate(ledger)['ok'])
         for text in ('404 Not Found', '페이지를 찾을 수 없습니다', 'Access Denied',
                      '서비스 이용에 불편을 드려 죄송합니다'):
-            self.evidence.write_text(text + '\nProduct Alpha 2026-10-06')
+            attempt = self.ledger['sources'][0]['attempts'][0]
+            self.save(text, attempt['url'], Path(attempt['evidence_file']))
             self.assertFalse(validate(self.ledger)['ok'])
 
     def failed_source(self, key='BGF리테일'):
@@ -125,7 +156,7 @@ class ResearchGateTests(unittest.TestCase):
             ledger = copy.deepcopy(self.ledger)
             ledger['sources'][0]['article_links'] = [link]
             self.assertFalse(validate(ledger)['ok'])
-        self.evidence.write_text('Access Denied Product Alpha 2026-10-06')
+        self.save('Access Denied Product Alpha 2026-10-06')
         ledger = copy.deepcopy(self.ledger)
         ledger['sources'][0] = self.failed_source()
         self.assertTrue(any(e.startswith('articles/') for e in validate(ledger)['errors']))
@@ -139,9 +170,9 @@ class ResearchGateTests(unittest.TestCase):
                     self.assertFalse(validate(ledger)['ok'])
 
     def test_gs_error_message_and_regional_google_index_are_rejected(self):
-        self.evidence.write_text('페이지를 표시할 수 없습니다. Product Alpha 2026-10-06')
+        self.save('페이지를 표시할 수 없습니다. Product Alpha 2026-10-06')
         self.assertFalse(validate(self.ledger)['ok'])
-        self.evidence.write_text('Product Alpha 2026-10-06')
+        self.save('Product Alpha 2026-10-06')
         self.ledger['sources'][0]['attempts'][0]['url'] = 'https://www.google.co.kr/search?q=BGF'
         self.assertFalse(validate(self.ledger)['ok'])
 
@@ -159,9 +190,9 @@ class ResearchGateTests(unittest.TestCase):
                 self.assertFalse(validate({**self.ledger, 'articles': [article]})['ok'])
         for content in ('Unrelated saved page. ' * 10,
                         'Product Alpha with no publication date. ' * 10):
-            self.evidence.write_text(content)
+            self.save(content)
             self.assertFalse(validate(self.ledger)['ok'])
-        self.evidence.write_text('{"product": "Product Alpha", "date": "2026-10-06"}')
+        self.save('{"product": "Product Alpha", "date": "2026-10-06"}')
         self.assertTrue(validate(self.ledger)['ok'], 'JSON text evidence is valid')
 
 

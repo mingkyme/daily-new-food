@@ -25,10 +25,15 @@ def error_page(text):
                           r'captcha|ERR_[A-Z_]+', text, re.I))
 
 
-def evidence_text(value):
+def evidence_text(value, url):
     try:
-        return Path(value).read_text(encoding='utf-8') if isinstance(value, str) else ''
-    except (OSError, UnicodeError):
+        page = json.loads(Path(value).read_text(encoding='utf-8'))
+        if (isinstance(page, dict) and page.get('browser') == 'orca browser'
+                and isinstance(page.get('browserPageId'), str) and page['browserPageId'].strip()
+                and page.get('url') == url and isinstance(page.get('text'), str)):
+            return page['text']
+        return ''
+    except (OSError, ValueError, TypeError):
         return ''
 
 BRANDS = ('CU', 'GS25', '세븐일레븐', '이마트24')
@@ -65,7 +70,7 @@ def validate(data):
                 raise ValueError('outside recent three calendar days')
         except (ValueError, TypeError):
             errors.append(f'{prefix}: invalid or out-of-window publication date')
-        text = evidence_text(article.get('verification_evidence_file'))
+        text = evidence_text(article.get('verification_evidence_file'), article.get('url'))
         if (not text.strip() or error_page(text) or not article.get('product') or article['product'] not in text
                 or not article.get('published_date') or not any(
                     date_token in text for date_token in (
@@ -105,7 +110,8 @@ def validate(data):
                         or not any(a.get('purpose') == 'homepage_menu_recovery' for a in attempts[1:])):
                     errors.append(f'{prefix}: failed official index requires recovery and verified brand articles')
                 for attempt in attempts:
-                    if not direct_url(attempt.get('url')) or not evidence_text(attempt.get('evidence_file')).strip():
+                    if (not direct_url(attempt.get('url'))
+                            or not evidence_text(attempt.get('evidence_file'), attempt.get('url')).strip()):
                         errors.append(f'{prefix}: missing actual recovery URL or saved evidence')
                 warnings.append(f'{prefix}: official index unavailable; alternative coverage only, not complete')
                 continue
@@ -121,7 +127,7 @@ def validate(data):
                         or urlsplit(link.get('url', '')).path.rstrip('/').lower() in ('', '/menu', '/login')
                         or link.get('article_detail_observed') is not True for link in links):
                     errors.append(f'{prefix}: observed article detail links required, not menus')
-                if error_page(evidence_text(attempts[-1].get('evidence_file'))):
+                if error_page(evidence_text(attempts[-1].get('evidence_file'), attempts[-1].get('url'))):
                     errors.append(f'{prefix}: error page cannot verify an index')
                 urls = [str(a.get('url', '')) for a in attempts]
                 if row.get('mode') != 'latest_index' or any(not direct_url(u) for u in urls):
@@ -138,8 +144,8 @@ def validate(data):
             for attempt in attempts:
                 if not str(attempt.get('url', '')).startswith(('https://', 'http://')):
                     errors.append(f'{prefix}: missing browser page URL')
-                if not evidence_text(attempt.get('evidence_file')).strip():
-                    errors.append(f'{prefix}: missing or empty saved page evidence')
+                if not evidence_text(attempt.get('evidence_file'), attempt.get('url')).strip():
+                    errors.append(f'{prefix}: missing, empty or mismatched Orca Browser evidence')
     return {'ok': not errors, 'errors': errors, 'warnings': warnings}
 
 

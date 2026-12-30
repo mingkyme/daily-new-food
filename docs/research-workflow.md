@@ -2,7 +2,7 @@
 
 ## 조사 범위와 브라우저
 
-**ego-browser만 사용한다.** 설치된 `ego-browser` 스킬을 먼저 읽고 사용자 목표당 TaskSpace 하나를 만들며, 이후 라운드는 같은 ID와 페이지를 재사용한다. Browser Use·별도 Playwright 브라우저로 우회하지 않는다. 후보 발견, 목록 확인, 기사 원문 검증은 서로 다른 단계다.
+**Orca Browser만 사용한다.** `orca skills get orca-cli --reference browser`를 읽고 `orca browser tab create --url <URL> --json`이 반환한 `result.browserPageId`를 저장한다. 이후 `orca browser goto --page <ID> --url <URL> --json`으로 같은 조사 탭을 재사용한다. Browser Use·별도 Playwright 브라우저로 우회하지 않는다. 후보 발견, 목록 확인, 기사 원문 검증은 서로 다른 단계다.
 
 1. CU, GS25, 세븐일레븐, 이마트24를 **각각 독립 질의**한다. `CU 출시`, `CU 신상품`처럼 별칭·동사를 바꿔 보완하되 여러 브랜드를 묶지 않는다.
 2. `scripts/research_gate.py`의 12개 CATEGORIES도 각각 검색한다. **16개 검색 기록은 예외 없이 필수**다.
@@ -37,7 +37,9 @@
 
 ## 조사 증거와 coverage.json
 
-실행마다 새 디렉터리 `${HERMES_HOME:-$HOME/.hermes}/cron/state/food-research/YYYY-MM-DD/실행ID/`에 ego에서 읽은 텍스트와 추출 결과를 배치별로 저장한다. 과거 증거를 복사하거나 빈 파일·작성한 요약을 실제 페이지 증거로 꾸미지 않는다. 증거는 공개 사이트에 넣지 않는다.
+실행마다 새 디렉터리 `${HERMES_HOME:-$HOME/.hermes}/cron/state/food-research/YYYY-MM-DD/실행ID/`에 Orca Browser에서 읽은 텍스트와 추출 결과를 배치별로 저장한다. 과거 증거를 복사하거나 빈 파일·작성한 요약을 실제 페이지 증거로 꾸미지 않는다. 증거는 공개 사이트에 넣지 않는다.
+
+검색·목록·복구·원문마다 `orca browser eval --page <ID> --expression '({url:location.href,text:document.body.innerText})' --json` 등으로 로드된 페이지를 읽는다. 결과의 `result.result`를 파싱해 `{"browser":"orca browser","browserPageId":"실제 탭 ID","url":"최종 URL","text":"관찰한 본문"}` 형식의 JSON 파일로 저장한다. 링크와 수집 시각 등은 추가 필드로 보존한다. 게이트는 파일의 도구명, 탭 ID 유무, 해당 기록과의 URL 일치, 본문을 검사한다. 메타데이터만으로 실제 열람을 증명할 수 없으므로 원문 대조가 필요하다.
 
 아래는 **스키마 설명용 예시**이며 실제 조사 증거가 아니다. 필수 검색 16개와 출처 7개를 모두 채워야 한다.
 
@@ -47,11 +49,11 @@
   "searches": [{
     "key": "CU", "query": "CU 출시 after:2026-10-04 before:2026-10-08",
     "status": "verified",
-    "attempts": [{"url": "실제로 연 검색 URL", "result_count": 8, "evidence_file": "/실제/검색.txt"}]
+    "attempts": [{"url": "실제로 연 검색 URL", "result_count": 8, "evidence_file": "/실제/검색.json"}]
   }],
   "sources": [{
     "key": "전자신문", "mode": "latest_index", "status": "verified",
-    "attempts": [{"url": "실제로 연 최신 목록 URL", "result_count": 10, "evidence_file": "/실제/목록.txt"}],
+    "attempts": [{"url": "실제로 연 최신 목록 URL", "result_count": 10, "evidence_file": "/실제/목록.json"}],
     "article_links": [{"title": "실제 기사 제목", "url": "실제 기사 상세 URL", "article_detail_observed": true}]
   }],
   "articles": [{
@@ -62,7 +64,7 @@
 }
 ```
 
-`articles`는 **1개 이상 필수**다. 모든 항목에 브랜드·상품명·원문 URL·`published_date`(ISO 날짜)·검증 증거 파일이 필요하다. `status: verified`, `source_type: official` 또는 `reputable_news`를 사용한다. Google 도메인·네이버 검색 URL은 원문이 아니다. 발행일은 실행일 포함 최근 3개 달력일(당일·전날·전전날)만 허용하며 추론 날짜는 금지한다. 저장 증거에 상품명과 해당 ISO 발행일이 들어 있어야 한다. ego로 실제 관찰한 상품명·발행일과 원문 텍스트를 담은 JSON 텍스트도 허용한다. ISO 변환은 관찰한 날짜의 표기 변환일 뿐, 날짜를 새로 추정하는 것이 아니다. 검증 도구는 출처 평판이나 증거 진실성을 자동 증명하지 못하므로 사람이 원문과 신뢰성을 확인해야 한다.
+`articles`는 **1개 이상 필수**다. 모든 항목에 브랜드·상품명·원문 URL·`published_date`(ISO 날짜)·검증 증거 파일이 필요하다. `status: verified`, `source_type: official` 또는 `reputable_news`를 사용한다. Google 도메인·네이버 검색 URL은 원문이 아니다. 발행일은 실행일 포함 최근 3개 달력일(당일·전날·전전날)만 허용하며 추론 날짜는 금지한다. 저장 증거에 상품명과 해당 ISO 발행일이 들어 있어야 한다. 검사는 JSON의 `text` 안에서 상품명과 발행일(YYYY-MM-DD 또는 YYYY.MM.DD)을 찾는다. 날짜를 정규화할 때는 원문을 보존하고 실제로 관찰한 발행일의 ISO 표기를 `text`에 덧붙인다. ISO 변환은 관찰한 날짜의 표기 변환일 뿐, 날짜를 새로 추정하는 것이 아니다. 검증 도구는 출처 평판이나 증거 진실성을 자동 증명하지 못하므로 사람이 원문과 신뢰성을 확인해야 한다.
 
 ### 공식 목록 실패의 명시적 대안
 
@@ -73,8 +75,8 @@
   "key": "BGF리테일", "status": "failed", "mode": "alternative_source",
   "error_reason": "실제로 관찰한 오류 및 복구 실패 이유",
   "attempts": [
-    {"url": "실제로 연 최초 URL", "purpose": "initial", "evidence_file": "/실제/최초.txt"},
-    {"url": "실제로 연 다른 홈페이지/메뉴 복구 URL", "purpose": "homepage_menu_recovery", "evidence_file": "/실제/복구.txt"}
+    {"url": "실제로 연 최초 URL", "purpose": "initial", "evidence_file": "/실제/최초.json"},
+    {"url": "실제로 연 다른 홈페이지/메뉴 복구 URL", "purpose": "homepage_menu_recovery", "evidence_file": "/실제/복구.json"}
   ],
   "article_urls": ["articles에서 개별 검증된 해당 브랜드 원문 URL"]
 }
